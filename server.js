@@ -3,16 +3,16 @@ dns.setServers(["1.1.1.1", "1.0.0.1"]);
 require("dotenv").config();
 const express = require("express");
 const mongoose = require("mongoose");
-
-
+const helmet = require("helmet");
+const cors = require("cors");
 
 const Task = require("./models/Task");
-
 const app = express();
-
+app.use(helmet());
+app.use(cors());
 app.use(express.json());
 
-// Connect MongoDB
+
 const connectDB = async () => {
   try {
     if (!process.env.MONGO_URI) {
@@ -25,8 +25,8 @@ const connectDB = async () => {
      console.error(err);
   }
 };
-
 connectDB();
+
 
 // GET All Tasks
 app.get("/api/tasks", async (req, res) => {
@@ -47,65 +47,89 @@ app.get("/api/tasks/:id", async (req, res) => {
 
     if (!task) {
       return res.status(404).json({
-        message: "Task not found",
+        message: "Not found",
       });
     }
 
     res.json(task);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(400).json({
+      message: "Invalid ID format",
+    });
   }
 });
 
 // CREATE Task
-app.post("/api/tasks", async (req, res) => {
+app.post("/api/tasks", async (req, res, next) => {
   try {
-    const task = await Task.create({
+    if (!req.body.title) {
+      return res.status(400).json({
+        message: "Title is required",
+      });
+    }
+
+    const task = new Task({
       title: req.body.title,
+      completed: req.body.completed || false,
     });
 
-    res.status(201).json(task);
+    const savedTask = await task.save();
+    res.status(201).json(savedTask);
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    next(err);
   }
 });
 
 // UPDATE Task
 app.put("/api/tasks/:id", async (req, res) => {
   try {
-    const task = await Task.findByIdAndUpdate(
+    const updatedTask = await Task.findByIdAndUpdate(
       req.params.id,
       req.body,
       { new: true }
     );
 
-    if (!task) {
+    if (!updatedTask) {
       return res.status(404).json({
-        message: "Task not found",
+        message: "Not found",
       });
     }
 
-    res.json(task);
+    res.json(updatedTask);
   } catch (err) {
-    res.status(400).json({ message: err.message });
+    res.status(400).json({
+      message: "Invalid ID format",
+    });
   }
 });
 
 // DELETE Task
 app.delete("/api/tasks/:id", async (req, res) => {
   try {
-    const task = await Task.findByIdAndDelete(req.params.id);
+    const deletedTask = await Task.findByIdAndDelete(req.params.id);
 
-    if (!task) {
+    if (!deletedTask) {
       return res.status(404).json({
-        message: "Task not found",
+        message: "Not found",
       });
     }
 
-    res.status(204).send();
+    res.json({
+      message: "Task deleted",
+    });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(400).json({
+      message: "Invalid ID format",
+    });
   }
+});
+
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+
+  res.status(500).json({
+    message: "Something went wrong on the server",
+  });
 });
 
 const PORT = process.env.PORT || 3000;
@@ -113,39 +137,6 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
-
-
-
-
-
-// const express = require("express");
-// const app = express();
-// const PORT = 3000;
-// app.use(express.json());
-
-
-
-//Day 2
-// app.get("/api/interns/:id", (req, res) => { 
-//   res.json({ id: req.params.id, name: "Sample Intern" });
-// });
-
-// app.get("/api/search", (req, res) => {
-//    res.json({ query: req.query.q }); 
-// });
-
-// app.use((req, res, next) => { 
-//   console.log(`${req.method} ${req.url}`); next(); 
-// });
-
-// app.get("/", (req, res) => {
-//   res.send("Welcome to GrowthLift API"); 
-// });
-
-// app.get("/About", (req, res) => { 
-//   res.send("This is the About Page"); 
-// });
-
 
 
 
@@ -191,3 +182,35 @@ app.listen(PORT, () => {
 // app.listen(PORT, () => {
 //   console.log(`Server running on port ${PORT}`)
 // })
+
+
+
+
+
+
+//Day 2
+// const express = require("express");
+// const app = express();
+// const PORT = 3000;
+// app.use(express.json());
+
+
+// app.get("/api/interns/:id", (req, res) => { 
+//   res.json({ id: req.params.id, name: "Sample Intern" });
+// });
+
+// app.get("/api/search", (req, res) => {
+//    res.json({ query: req.query.q }); 
+// });
+
+// app.use((req, res, next) => { 
+//   console.log(`${req.method} ${req.url}`); next(); 
+// });
+
+// app.get("/", (req, res) => {
+//   res.send("Welcome to GrowthLift API"); 
+// });
+
+// app.get("/About", (req, res) => { 
+//   res.send("This is the About Page"); 
+// });
